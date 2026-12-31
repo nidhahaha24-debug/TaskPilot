@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Completion Percentage</div>
+    <div class="kpi-value kpi-green">{{ report.completion_percentage }}%</div>
+    <div class="kpi-meta">{{ report.completed_tasks }} of {{ report.total_tasks }} completed</div>
+  </div>
+  <div class="kpi-card {% if report.overdue_tasks > 0 %}kpi-danger-card{% endif %}">
+    <div class="kpi-label">Overdue Tasks</div>
+    <div class="kpi-value kpi-red">{{ report.overdue_tasks }}</div>
+    <div class="kpi-meta">Incomplete past due date</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active Departments</div>
+    <div class="kpi-value kpi-indigo">{{ report.by_department | length }}</div>
+    <div class="kpi-meta">Across {{ report.total_employees }} employees</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Unassigned Tasks</div>
+    <div class="kpi-value kpi-slate">{{ report.unassigned_counts.total }}</div>
+    <div class="kpi-meta">{{ report.unassigned_counts.overdue }} overdue</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <!-- Department Workload -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Department Workload</h2>
+    </div>
+    {% if report.by_department %}
+    <div class="bar-list">
+      {% set max_dept = report.by_department[0].total if report.by_department[0].total > 0 else 1 %}
+      {% for dept in report.by_department %}
+      <div class="bar-item">
+        <div class="bar-item-header">
+          <div>
+            <strong>{{ dept.department }}</strong>
+            <span class="muted small"> &middot; {{ dept.completed }}/{{ dept.total }} done ({{ dept.completion_rate }}%)</span>
+          </div>
+          <div class="bar-item-counts">
+            {% if dept.overdue > 0 %}
+            <span class="badge badge-overdue">{{ dept.overdue }} overdue</span>
+            {% endif %}
+            <span class="strong">{{ dept.total }} task{{ 's' if dept.total != 1 else '' }}</span>
+          </div>
+        </div>
+        <div class="stacked-bar">
+          <div class="seg-completed" style="width: {{ (dept.completed / max_dept * 100) | round(1) }}%;" title="Completed: {{ dept.completed }}"></div>
+          <div class="seg-progress" style="width: {{ (dept.in_progress / max_dept * 100) | round(1) }}%;" title="In Progress: {{ dept.in_progress }}"></div>
+          <div class="seg-pending" style="width: {{ (dept.pending / max_dept * 100) | round(1) }}%;" title="Pending: {{ dept.pending }}"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="chart-legend">
+      <span><i class="legend-dot seg-completed"></i> Completed</span>
+      <span><i class="legend-dot seg-progress"></i> In Progress</span>
+      <span><i class="legend-dot seg-pending"></i> Pending</span>
+    </div>
+    {% else %}
+    <div class="empty-state compact-empty"><p>No task data available yet.</p></div>
+    {% endif %}
+  </section>
+
+  <!-- Priority Breakdown -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Priority Distribution</h2>
+    </div>
+    <div class="bar-list">
+      {% for item in report.priority_breakdown %}
+      <div class="bar-item">
+        <div class="bar-item-header">
+          <span class="badge badge-priority-{{ item.priority | lower }}">{{ item.priority }}</span>
+          <span class="strong">{{ item.count }} <span class="muted small">({{ item.share }}%)</span></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill priority-fill-{{ item.priority | lower }}" style="width: {{ item.share }}%;"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<!-- Employee Distribution Table -->
+<section class="card table-card">
+  <div class="card-header">
+    <h2 class="card-title">Employee-Wise Task Distribution</h2>
+  </div>
+  {% if report.employee_distribution %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Department</th>
+          <th>Total</th>
+          <th>Pending</th>
+          <th>In Progress</th>
+          <th>Completed</th>
+          <th>Overdue</th>
+          <th>Completion %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in report.employee_distribution %}
+        <tr>
+          <td>
+            <a href="/employees/{{ emp.id }}" class="assignee-chip">
+              <span class="avatar-xs">{{ emp.name[0] | upper }}</span>
+              <div>
+                <div class="strong">{{ emp.name }}</div>
+                <div class="cell-sub">{{ emp.role }}</div>
+              </div>
+            </a>
+          </td>
+          <td>{{ emp.department }}</td>
+          <td class="strong">{{ emp.total }}</td>
+          <td>{{ emp.pending }}</td>
+          <td>{{ emp.in_progress }}</td>
+          <td class="text-success strong">{{ emp.completed }}</td>
+          <td class="{% if emp.overdue > 0 %}text-danger strong{% endif %}">{{ emp.overdue }}</td>
+          <td>
+            <div class="inline-progress">
+              <div class="progress-track progress-sm"><div class="progress-fill" style="width: {{ emp.completion_rate }}%;"></div></div>
+              <span class="small strong">{{ emp.completion_rate }}%</span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state compact-empty"><p>No employees added yet.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

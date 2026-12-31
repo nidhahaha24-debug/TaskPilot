@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block topbar_actions %}
+<button type="button" class="btn btn-primary" data-modal-open="createTaskModal">+ New Task</button>
+{% endblock %}
+
+{% block content %}
+<p class="subtitle">Work organized. Teams accountable. Deadlines under control.</p>
+
+<!-- KPI Cards -->
+<section class="kpi-grid">
+  <a href="/tasks" class="kpi-card">
+    <div class="kpi-label">Total Tasks</div>
+    <div class="kpi-value">{{ dashboard.total_tasks }}</div>
+    <div class="kpi-meta">{{ dashboard.total_employees }} active employee{{ 's' if dashboard.total_employees != 1 else '' }}</div>
+  </a>
+  <a href="/tasks?status=Pending" class="kpi-card">
+    <div class="kpi-label">Pending</div>
+    <div class="kpi-value kpi-slate">{{ dashboard.pending_tasks }}</div>
+    <div class="kpi-meta">Waiting to start</div>
+  </a>
+  <a href="/tasks?status=In+Progress" class="kpi-card">
+    <div class="kpi-label">In Progress</div>
+    <div class="kpi-value kpi-indigo">{{ dashboard.in_progress_tasks }}</div>
+    <div class="kpi-meta">Actively worked on</div>
+  </a>
+  <a href="/tasks?status=Completed" class="kpi-card">
+    <div class="kpi-label">Completed</div>
+    <div class="kpi-value kpi-green">{{ dashboard.completed_tasks }}</div>
+    <div class="kpi-meta">{{ dashboard.completion_percentage }}% completion rate</div>
+  </a>
+  <a href="/tasks?overdue_only=true" class="kpi-card {% if dashboard.overdue_tasks > 0 %}kpi-danger-card{% endif %}">
+    <div class="kpi-label">Overdue</div>
+    <div class="kpi-value kpi-red">{{ dashboard.overdue_tasks }}</div>
+    <div class="kpi-meta">{% if dashboard.overdue_tasks > 0 %}Needs attention{% else %}All on track{% endif %}</div>
+  </a>
+</section>
+
+<!-- Completion Bar -->
+<section class="card progress-banner">
+  <div class="progress-banner-header">
+    <div>
+      <strong>Overall Team Progress</strong>
+      <span class="muted"> — {{ dashboard.completed_tasks }} of {{ dashboard.total_tasks }} tasks completed</span>
+    </div>
+    <strong class="progress-pct">{{ dashboard.completion_percentage }}%</strong>
+  </div>
+  <div class="progress-track">
+    <div class="progress-fill" style="width: {{ dashboard.completion_percentage }}%;"></div>
+  </div>
+</section>
+
+<!-- Main 2-column grid -->
+<div class="grid-2">
+  <!-- Upcoming & Overdue Deadlines -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Upcoming Deadlines</h2>
+      <a href="/tasks" class="link-subtle">View all tasks &rarr;</a>
+    </div>
+
+    {% if dashboard.overdue_list %}
+    <div class="subsection-label text-danger">Overdue ({{ dashboard.overdue_list | length }})</div>
+    <ul class="compact-list">
+      {% for t in dashboard.overdue_list[:4] %}
+      <li class="compact-item">
+        <div class="compact-item-main">
+          <a href="/tasks/{{ t.id }}" class="item-title">{{ t.title }}</a>
+          <div class="item-meta">
+            <span>{{ t.assignee_name or 'Unassigned' }}</span> &middot;
+            <span>{{ t.department }}</span>
+          </div>
+        </div>
+        <div class="compact-item-right">
+          <span class="badge badge-overdue">Due {{ t.due_date }}</span>
+          <span class="badge badge-priority-{{ t.priority | lower }}">{{ t.priority }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="subsection-label">Next 14 Days ({{ dashboard.upcoming_deadlines | length }})</div>
+    {% if dashboard.upcoming_deadlines %}
+    <ul class="compact-list">
+      {% for t in dashboard.upcoming_deadlines[:6] %}
+      <li class="compact-item">
+        <div class="compact-item-main">
+          <a href="/tasks/{{ t.id }}" class="item-title">{{ t.title }}</a>
+          <div class="item-meta">
+            <span>{{ t.assignee_name or 'Unassigned' }}</span> &middot;
+            <span>{{ t.department }}</span>
+          </div>
+        </div>
+        <div class="compact-item-right">
+          <span class="date-chip">{{ t.due_date }}</span>
+          <span class="badge badge-status-{{ t.status | lower | replace(' ', '-') }}">{{ t.status }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state compact-empty">
+      <p>No upcoming deadlines in the next 14 days.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Recent Activity -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Activity</h2>
+      <a href="/activity" class="link-subtle">Full timeline &rarr;</a>
+    </div>
+    {% if dashboard.recent_activity %}
+    <ul class="timeline-list">
+      {% for log in dashboard.recent_activity %}
+      <li class="timeline-item">
+        <span class="timeline-dot dot-{{ log.action }}"></span>
+        <div class="timeline-body">
+          <div class="timeline-top">
+            <strong class="timeline-action">{{ log.action | replace('_', ' ') | title }}</strong>
+            <span class="timeline-actor">{{ log.actor }}</span>
+          </div>
+          <div class="timeline-title">
+            {% if log.task_id %}
+              <a href="/tasks/{{ log.task_id }}">{{ log.task_title }}</a>
+            {% else %}
+              {{ log.task_title }}
+            {% endif %}
+          </div>
+          <div class="timeline-details">{{ log.details }}</div>
+          <time class="timeline-time">{{ log.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state compact-empty">
+      <p>No activity recorded yet. Create a task to get started.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Quick Create Task Modal -->
+<div class="modal-overlay" id="createTaskModal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="createTaskTitle">
+    <div class="modal-header">
+      <h2 id="createTaskTitle">Create New Task</h2>
+      <button type="button" class="icon-btn" data-modal-close aria-label="Close">&times;</button>
+    </div>
+    <form method="post" action="/tasks/create">
+      <input type="hidden" name="next_url" value="/">
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="dash-title">Title *</label>
+          <input id="dash-title" name="title" type="text" required minlength="2" maxlength="200" placeholder="e.g. Launch Q2 pricing page">
+        </div>
+        <div class="form-group">
+          <label for="dash-desc">Description</label>
+          <textarea id="dash-desc" name="description" rows="3" placeholder="Add context, acceptance criteria, or notes..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dash-dept">Department *</label>
+            <select id="dash-dept" name="department" required>
+              {% for dept in options.departments %}
+              <option value="{{ dept }}">{{ dept }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dash-emp">Assignee</label>
+            <select id="dash-emp" name="employee_id">
+              <option value="">Unassigned</option>
+              {% for emp in employees %}
+              <option value="{{ emp.id }}">{{ emp.name }} ({{ emp.department }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="dash-priority">Priority</label>
+            <select id="dash-priority" name="priority">
+              {% for p in options.priorities %}
+              <option value="{{ p }}" {% if p == 'Medium' %}selected{% endif %}>{{ p }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dash-status">Status</label>
+            <select id="dash-status" name="status">
+              {% for s in options.statuses %}
+              <option value="{{ s }}">{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dash-due">Due Date</label>
+            <input id="dash-due" name="due_date" type="date">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

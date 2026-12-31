@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card filter-card">
+  <form method="get" action="/activity" class="filter-form">
+    <select name="action" aria-label="Filter by action">
+      <option value="">All Events</option>
+      {% for val, label in action_options %}
+      <option value="{{ val }}" {% if action_filter == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-secondary">Filter</button>
+    {% if action_filter %}
+    <a href="/activity" class="btn btn-ghost">Reset</a>
+    {% endif %}
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Activity Timeline <span class="count-pill">{{ logs | length }}</span></h2>
+  </div>
+  {% if logs %}
+  <ul class="timeline-list timeline-full">
+    {% for log in logs %}
+    <li class="timeline-item">
+      <span class="timeline-dot dot-{{ log.action }}"></span>
+      <div class="timeline-body">
+        <div class="timeline-top">
+          <div class="timeline-badges">
+            <span class="badge badge-activity-{{ log.action }}">{{ log.action | replace('_', ' ') | title }}</span>
+            <span class="actor-pill">{{ log.actor }}</span>
+          </div>
+          <time class="timeline-time">{{ log.created_at.strftime("%b %d, %Y at %H:%M UTC") }}</time>
+        </div>
+        <div class="timeline-title">
+          {% if log.task_id %}
+            <a href="/tasks/{{ log.task_id }}">{{ log.task_title }}</a>
+          {% else %}
+            {{ log.task_title }}
+          {% endif %}
+        </div>
+        <div class="timeline-details">{{ log.details }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128337;</div>
+    <h3>No activity yet</h3>
+    <p>Changes made via the web dashboard or MCP client will appear here automatically.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

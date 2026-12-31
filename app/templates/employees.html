@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block topbar_actions %}
+<button type="button" class="btn btn-primary" data-modal-open="createEmployeeModal">+ Add Employee</button>
+{% endblock %}
+
+{% block content %}
+<section class="card filter-card">
+  <form method="get" action="/employees" class="filter-form">
+    <div class="filter-search">
+      <input type="text" name="search" value="{{ filters.search }}" placeholder="Search employees by name, email, or role...">
+    </div>
+    <select name="department" aria-label="Filter by department">
+      <option value="">All Departments</option>
+      {% for d in options.departments %}
+      <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-secondary">Filter</button>
+    {% if filters.search or filters.department %}
+    <a href="/employees" class="btn btn-ghost">Reset</a>
+    {% endif %}
+  </form>
+</section>
+
+{% if employee_cards %}
+<div class="employee-grid">
+  {% for card in employee_cards %}
+  {% set emp = card.employee %}
+  {% set stats = card.stats %}
+  <article class="card employee-card">
+    <div class="employee-card-top">
+      <div class="avatar-lg">{{ emp.name[0] | upper }}</div>
+      <div class="employee-info">
+        <a href="/employees/{{ emp.id }}" class="employee-name">{{ emp.name }}</a>
+        <div class="employee-role">{{ emp.role or 'Team Member' }}</div>
+        <div class="employee-email">{{ emp.email }}</div>
+      </div>
+      <span class="dept-badge">{{ emp.department }}</span>
+    </div>
+
+    <div class="mini-stats">
+      <div><strong>{{ stats.total }}</strong><span>Total</span></div>
+      <div><strong>{{ stats.in_progress }}</strong><span>Active</span></div>
+      <div><strong>{{ stats.completed }}</strong><span>Done</span></div>
+      <div class="{% if stats.overdue > 0 %}text-danger{% endif %}"><strong>{{ stats.overdue }}</strong><span>Overdue</span></div>
+    </div>
+
+    <div class="progress-track progress-sm">
+      <div class="progress-fill" style="width: {{ stats.completion_rate }}%;"></div>
+    </div>
+
+    <div class="employee-tasks-preview">
+      <div class="subsection-label">Assigned Tasks</div>
+      {% if emp.tasks %}
+      <ul class="mini-task-list">
+        {% for t in emp.tasks[:3] %}
+        <li>
+          <a href="/tasks/{{ t.id }}">{{ t.title }}</a>
+          <span class="badge badge-status-{{ t.status | lower | replace(' ', '-') }}">{{ t.status }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if emp.tasks | length > 3 %}
+      <div class="more-tasks-note">+{{ (emp.tasks | length) - 3 }} more task(s)</div>
+      {% endif %}
+      {% else %}
+      <div class="muted small">No tasks assigned yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="employee-card-footer">
+      <a href="/employees/{{ emp.id }}" class="btn btn-sm btn-secondary">View &amp; Edit</a>
+      <form method="post" action="/employees/{{ emp.id }}/delete" data-confirm="Remove '{{ emp.name }}'? Assigned tasks will become unassigned." class="inline-form">
+        <button type="submit" class="btn btn-sm btn-danger-ghost">Delete</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card empty-state">
+  <div class="empty-icon">&#128101;</div>
+  <h3>No employees found</h3>
+  <p>Add team members to start assigning tasks and tracking workloads.</p>
+  <button type="button" class="btn btn-primary" data-modal-open="createEmployeeModal">+ Add Employee</button>
+</section>
+{% endif %}
+
+<!-- Add Employee Modal -->
+<div class="modal-overlay" id="createEmployeeModal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="addEmployeeHeading">
+    <div class="modal-header">
+      <h2 id="addEmployeeHeading">Add Employee</h2>
+      <button type="button" class="icon-btn" data-modal-close aria-label="Close">&times;</button>
+    </div>
+    <form method="post" action="/employees/create">
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="emp-name">Full Name *</label>
+          <input id="emp-name" name="name" type="text" required minlength="2" maxlength="120" placeholder="e.g. Jordan Lee">
+        </div>
+        <div class="form-group">
+          <label for="emp-email">Email Address *</label>
+          <input id="emp-email" name="email" type="email" required placeholder="jordan.lee@company.com">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="emp-dept">Department *</label>
+            <select id="emp-dept" name="department" required>
+              {% for dept in options.departments %}
+              <option value="{{ dept }}">{{ dept }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="emp-role">Role / Title</label>
+            <input id="emp-role" name="role" type="text" maxlength="100" placeholder="e.g. Frontend Engineer">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Employee</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block topbar_actions %}
+<button type="button" class="btn btn-primary" data-modal-open="createTaskModal">+ New Task</button>
+{% endblock %}
+
+{% block content %}
+<!-- Filter Toolbar -->
+<section class="card filter-card">
+  <form method="get" action="/tasks" class="filter-form">
+    <div class="filter-search">
+      <input type="text" name="search" value="{{ filters.search }}" placeholder="Search tasks, descriptions, or assignees...">
+    </div>
+    <select name="status" aria-label="Filter by status">
+      <option value="">All Statuses</option>
+      {% for s in options.statuses %}
+      <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="priority" aria-label="Filter by priority">
+      <option value="">All Priorities</option>
+      {% for p in options.priorities %}
+      <option value="{{ p }}" {% if filters.priority == p %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+    <select name="department" aria-label="Filter by department">
+      <option value="">All Departments</option>
+      {% for d in options.departments %}
+      <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+    <select name="employee_id" aria-label="Filter by employee">
+      <option value="">All Assignees</option>
+      {% for emp in employees %}
+      <option value="{{ emp.id }}" {% if filters.employee_id == emp.id %}selected{% endif %}>{{ emp.name }}</option>
+      {% endfor %}
+    </select>
+    <label class="checkbox-pill">
+      <input type="checkbox" name="overdue_only" value="true" {% if filters.overdue_only %}checked{% endif %}>
+      <span>Overdue only</span>
+    </label>
+    <button type="submit" class="btn btn-secondary">Apply</button>
+    {% if filters.search or filters.status or filters.priority or filters.department or filters.employee_id or filters.overdue_only %}
+    <a href="/tasks" class="btn btn-ghost">Reset</a>
+    {% endif %}
+  </form>
+</section>
+
+<!-- Tasks Table -->
+<section class="card table-card">
+  <div class="card-header">
+    <h2 class="card-title">Tasks <span class="count-pill">{{ tasks | length }}</span></h2>
+  </div>
+
+  {% if tasks %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Task</th>
+          <th>Assignee</th>
+          <th>Department</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Due Date</th>
+          <th class="text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr class="{% if task.is_overdue %}row-overdue{% endif %}">
+          <td>
+            <div class="cell-title">
+              <a href="/tasks/{{ task.id }}">{{ task.title }}</a>
+              {% if task.is_overdue %}
+              <span class="badge badge-overdue">Overdue</span>
+              {% endif %}
+            </div>
+            {% if task.description %}
+            <div class="cell-sub">{{ task.description[:85] }}{% if task.description|length > 85 %}&hellip;{% endif %}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if task.assignee %}
+            <a href="/employees/{{ task.assignee.id }}" class="assignee-chip">
+              <span class="avatar-xs">{{ task.assignee.name[0] | upper }}</span>
+              <span>{{ task.assignee.name }}</span>
+            </a>
+            {% else %}
+            <span class="muted">Unassigned</span>
+            {% endif %}
+          </td>
+          <td><span class="dept-text">{{ task.department }}</span></td>
+          <td><span class="badge badge-priority-{{ task.priority | lower }}">{{ task.priority }}</span></td>
+          <td>
+            <form method="post" action="/tasks/{{ task.id }}/status" class="inline-status-form">
+              <input type="hidden" name="next_url" value="/tasks">
+              <select name="status" class="status-select status-select-{{ task.status | lower | replace(' ', '-') }}" onchange="this.form.submit()" aria-label="Change status for {{ task.title }}">
+                {% for s in options.statuses %}
+                <option value="{{ s }}" {% if task.status == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </form>
+          </td>
+          <td>
+            {% if task.due_date %}
+            <span class="{% if task.is_overdue %}text-danger strong{% endif %}">{{ task.due_date.strftime("%b %d, %Y") }}</span>
+            {% else %}
+            <span class="muted">&mdash;</span>
+            {% endif %}
+          </td>
+          <td class="text-right">
+            <div class="row-actions">
+              <a href="/tasks/{{ task.id }}" class="btn btn-sm btn-ghost">Edit</a>
+              <form method="post" action="/tasks/{{ task.id }}/delete" data-confirm="Delete task '{{ task.title }}'?" class="inline-form">
+                <input type="hidden" name="next_url" value="/tasks">
+                <button type="submit" class="btn btn-sm btn-danger-ghost">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">&#128203;</div>
+    <h3>No tasks match your view</h3>
+    <p>Try clearing filters or create a new task to get started.</p>
+    <button type="button" class="btn btn-primary" data-modal-open="createTaskModal">+ Create Task</button>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Create Task Modal -->
+<div class="modal-overlay" id="createTaskModal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="newTaskHeading">
+    <div class="modal-header">
+      <h2 id="newTaskHeading">Create New Task</h2>
+      <button type="button" class="icon-btn" data-modal-close aria-label="Close">&times;</button>
+    </div>
+    <form method="post" action="/tasks/create">
+      <input type="hidden" name="next_url" value="/tasks">
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="task-title">Title *</label>
+          <input id="task-title" name="title" type="text" required minlength="2" maxlength="200" placeholder="Enter task title">
+        </div>
+        <div class="form-group">
+          <label for="task-desc">Description</label>
+          <textarea id="task-desc" name="description" rows="3" placeholder="Details, links, or deliverables..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="task-dept">Department *</label>
+            <select id="task-dept" name="department" required>
+              {% for dept in options.departments %}
+              <option value="{{ dept }}">{{ dept }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="task-emp">Assign Employee</label>
+            <select id="task-emp" name="employee_id">
+              <option value="">Unassigned</option>
+              {% for emp in employees %}
+              <option value="{{ emp.id }}">{{ emp.name }} ({{ emp.department }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="task-priority">Priority</label>
+            <select id="task-priority" name="priority">
+              {% for p in options.priorities %}
+              <option value="{{ p }}" {% if p == 'Medium' %}selected{% endif %}>{{ p }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="task-status">Status</label>
+            <select id="task-status" name="status">
+              {% for s in options.statuses %}
+              <option value="{{ s }}">{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="task-due">Due Date</label>
+            <input id="task-due" name="due_date" type="date">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
