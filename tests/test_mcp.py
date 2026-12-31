@@ -124,7 +124,21 @@ def test_mcp_tools_full_workflow_and_validation(test_db_session: Session) -> Non
             assert updated["task"]["priority"] == "High"
             assert updated["task"]["is_overdue"] is False
 
-            # 6. Summary reflects exact shared DB state
+            # 6. Read activity logs for the created task
+            activity = _extract_payload(
+                await client.call_tool(
+                    "get_activity_logs",
+                    {"task_id": task_id, "limit": 20},
+                )
+            )
+            assert activity["success"] is True
+            assert activity["count"] >= 2
+            assert any(
+                log["task_title"] == "Draft Q2 OKRs"
+                for log in activity["logs"]
+            )
+
+            # 7. Summary reflects exact shared DB state
             summary = _extract_payload(await client.call_tool("get_task_summary", {}))
             assert summary["success"] is True
             assert summary["total_tasks"] == 1

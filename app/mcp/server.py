@@ -246,7 +246,55 @@ def delete_task(task_id: int) -> dict[str, Any]:
     finally:
         db.close()
 
+@mcp.tool(
+    name="get_activity_logs",
+    description=(
+        "Read TaskPilot activity history. Filter by task_id, action, or search "
+        "term. This tool never modifies or deletes records."
+    ),
+)
+def get_activity_logs(
+    task_id: int | None = None,
+    search: str | None = None,
+    action: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Retrieve recent activity logs without modifying the database."""
+    if task_id is not None and task_id < 1:
+        return {"success": False, "error": "task_id must be positive."}
 
+    clamped_limit = max(1, min(limit, 200))
+    db = database.SessionLocal()
+
+    try:
+        logs = services.list_activity_logs(
+            db,
+            task_id=task_id,
+            action=action,
+            limit=200 if search and search.strip() else clamped_limit,
+        )
+
+        if search and search.strip():
+            term = search.strip().casefold()
+            logs = [
+                log for log in logs
+                if term in (log.task_title or "").casefold()
+                or term in (log.details or "").casefold()
+                or term in (log.actor or "").casefold()
+                or term in (log.action or "").casefold()
+            ]
+
+        logs = logs[:clamped_limit]
+
+        return {
+            "success": True,
+            "count": len(logs),
+            "logs": [services.serialize_activity(log) for log in logs],
+        }
+    except Exception as exc:
+        return {"success": False, "error": str(exc)}
+    finally:
+        db.close()
 @mcp.tool(
     name="get_task_summary",
     description=(
