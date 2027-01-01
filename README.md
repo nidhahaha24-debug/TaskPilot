@@ -11,6 +11,14 @@ It also integrates with **Claude Desktop through the Model Context Protocol (MCP
 
 ---
 
+## 🎥 Project Demo
+
+Watch the complete TaskPilot walkthrough, including its features, functionality, and implementation.
+
+[![TaskPilot Project Demo](https://img.youtube.com/vi/m1y0T58oQhE/maxresdefault.jpg)](https://youtu.be/m1y0T58oQhE)
+
+▶️ **[Watch TaskPilot Demo on YouTube](https://youtu.be/m1y0T58oQhE)**
+
 ## 1. Project Overview
 
 TaskPilot addresses common team-management challenges such as scattered task information, limited visibility into progress, unclear responsibilities, and difficulty tracking deadlines.
