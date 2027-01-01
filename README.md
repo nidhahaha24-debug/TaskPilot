@@ -1,192 +1,208 @@
 # TaskPilot
 
-**Work organized. Teams accountable. Deadlines under control.**
+### Work organized. Teams accountable. Deadlines under control.
 
-TaskPilot is a B2B SaaS MVP for team task management. Managers can track employees, tasks, deadlines, department workloads, and audit logs through a polished web dashboard — or manage tasks using natural language through an external MCP client (such as Claude) connected over **Streamable HTTP**.
+TaskPilot is a team task-management application designed to help teams organize tasks, manage employee responsibilities, monitor deadlines, and track work progress through a centralized dashboard.
 
-> **Zero AI Inside TaskPilot:** TaskPilot contains **no AI API calls, no AI API keys, and no embedded AI models**. It strictly stores, validates, retrieves, updates, and displays team data. External MCP clients connect to `/mcp` to invoke structured tools.
+It also integrates with **Claude Desktop through the Model Context Protocol (MCP)**, allowing users to manage and retrieve task information conversationally.
 
----
-
-## Features
-
-- **Dashboard:** Total, pending, in-progress, completed, and overdue task counts, completion percentage bar, upcoming deadlines (14 days), and recent activity feed.
-- **Task Management:** Full CRUD, title & description, employee assignment, department selection, priority (`Low`, `Medium`, `High`, `Urgent`), status (`Pending`, `In Progress`, `Completed`), due dates, automatic overdue detection, search & multi-facet filtering, inline quick status switching.
-- **Employee Management:** Add, edit, and delete employees (name, unique email, department, optional role) with per-employee task summaries and assigned task lists. Deleting an employee cleanly unassigns their tasks without losing history.
-- **Reports:** Employee-wise task distribution, department workload stacked bars, priority breakdown, overall completion percentage, and overdue task counts.
-- **Activity Log:** Timestamped audit trail recording task creation, updates (field-level diffs), assignment changes, completions, deletions, and employee changes — clearly distinguishing `Web Dashboard`, `REST API`, `MCP Client`, and `System Seed`.
-- **MCP Server (FastMCP / Streamable HTTP):** Real tools mounted at `/mcp` sharing the exact same SQLAlchemy database and service layer:
-  - `create_task`
-  - `list_tasks`
-  - `update_task`
-  - `delete_task`
-  - `get_task_summary`
-- **Database Ready for PostgreSQL:** Configured via `DATABASE_URL` environment variable (SQLite locally by default, PostgreSQL supported out of the box).
+**Live Application:** https://taskpilot-3wwr.onrender.com  
+**GitHub Repository:** https://github.com/nidhahaha24-debug/TaskPilot
 
 ---
 
-## Project Structure
+## 1. Project Overview
+
+TaskPilot addresses common team-management challenges such as scattered task information, limited visibility into progress, unclear responsibilities, and difficulty tracking deadlines.
+
+The application combines a traditional task-management dashboard with an external AI assistant integration.
+
+**Core principle: Zero AI inside TaskPilot.**
+
+TaskPilot does not use embedded AI models or AI API calls. Claude handles conversational reasoning, while TaskPilot manages application logic, business data, and task operations.
+
+## 2. Key Features
+
+- **Dashboard:** Overview of total, pending, in-progress, completed, and overdue tasks.
+- **Task Management:** Create, view, update, delete, assign, and track tasks.
+- **Employee Management:** Organize employees, departments, and task assignments.
+- **Reports:** View task distribution, department workload, priorities, and completion progress.
+- **Activity History:** Maintain timestamped records of task-related activities.
+- **REST API:** Access application functionality through structured API endpoints.
+- **Claude MCP Integration:** Interact with TaskPilot using external MCP-compatible clients.
+
+## 3. Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Python, FastAPI |
+| Database ORM | SQLAlchemy |
+| Database | SQLite (local), PostgreSQL (production) |
+| Frontend | HTML, CSS, JavaScript, Jinja2 |
+| AI Integration | Model Context Protocol |
+| MCP Framework | FastMCP |
+| Deployment | Render |
+| Testing | Pytest |
+
+## 4. System Architecture
+
+The application follows a layered architecture:
+
+1. Users interact with the TaskPilot web dashboard.
+2. The frontend communicates with the FastAPI backend.
+3. The backend uses SQLAlchemy to manage database operations.
+4. PostgreSQL stores persistent application data in production.
+5. Claude Desktop connects to TaskPilot through the FastMCP server.
+6. MCP tools expose selected task-management operations to Claude.
+
+Claude provides conversational intelligence. TaskPilot remains responsible for validating and executing application operations.
+
+## 5. MCP Integration – Available Tools
+
+TaskPilot exposes six MCP tools:
+
+| MCP Tool | Function |
+|---|---|
+| `create_task` | Create a new task |
+| `list_tasks` | Retrieve and filter tasks |
+| `update_task` | Modify existing task details |
+| `delete_task` | Delete a task |
+| `get_task_summary` | Retrieve task statistics and summaries |
+| `get_activity_logs` | Retrieve recorded task activity history |
+
+These tools allow Claude Desktop to interact with TaskPilot using structured requests rather than manually navigating the dashboard.
+
+## 6. Project Structure
 
 ```text
 TaskPilot/
 ├── app/
-│   ├── main.py              # FastAPI app + mounted FastMCP /mcp endpoint
-│   ├── database.py          # Env-based SQLAlchemy engine & session setup
-│   ├── models.py            # Employee, Task, ActivityLog ORM models
-│   ├── schemas.py           # Pydantic validation schemas
-│   ├── services.py          # Shared business logic & idempotent demo seeder
+│   ├── main.py
+│   ├── database.py
+│   ├── models.py
+│   ├── schemas.py
+│   ├── services.py
+│   ├── auth.py
 │   ├── mcp/
-│   │   ├── __init__.py
-│   │   └── server.py        # FastMCP tools over Streamable HTTP
+│   │   └── server.py
 │   ├── routes/
-│   │   ├── __init__.py
-│   │   ├── web.py           # Jinja2 HTML pages & form handlers
-│   │   └── api.py           # JSON REST API (/api/*)
-│   ├── templates/           # Responsive SaaS Jinja2 templates
-│   └── static/              # Local CSS & JS (no external CDN required)
-├── tests/                   # Automated service, web, API, and MCP tests
+│   │   ├── web.py
+│   │   └── api.py
+│   ├── templates/
+│   └── static/
+├── tests/
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
 
----
+## 7. Run Locally
 
-## Quick Start (Local Development)
+### Prerequisites
 
-Using the existing virtual environment on Windows PowerShell:
+- Python 3.10 or later
+- Git
+- pip
 
-```powershell
-# 1. Install dependencies (already installed in this workspace's venv)
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
+### Installation
 
-# 2. (Optional) Copy environment config
-Copy-Item .env.example .env
-
-# 3. Run TaskPilot (FastAPI + FastMCP)
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-### URLs
-
-- **Web Dashboard:** http://127.0.0.1:8000/
-- **Tasks:** http://127.0.0.1:8000/tasks
-- **Employees:** http://127.0.0.1:8000/employees
-- **Reports:** http://127.0.0.1:8000/reports
-- **Activity Log:** http://127.0.0.1:8000/activity
-- **API Docs (Swagger):** http://127.0.0.1:8000/docs
-- **MCP Endpoint (Streamable HTTP):** http://127.0.0.1:8000/mcp
-
-Demo employees and tasks are seeded automatically on first startup when the database is empty. Set `SEED_DEMO_DATA=false` in `.env` to start with a blank database.
-
----
-
-## Authentication & Production Security
-
-For local development, `AUTH_ENABLED` defaults to `false` so you can run TaskPilot immediately with no login required.
-
-For public or staging deployments, set `AUTH_ENABLED=true` (when `APP_ENV=production`, TaskPilot **fails closed** at startup if auth is disabled or required secrets are missing/too short):
-
-```powershell
-# 1. Generate a password hash (recommended over plaintext ADMIN_PASSWORD)
-.\venv\Scripts\python.exe -c "from app.auth import hash_password; print(hash_password('replace-with-strong-password'))"
-
-# 2. Generate SESSION_SECRET and MCP_API_TOKEN (run twice)
-.\venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-Configure in `.env` (see `.env.example`):
-
-```env
-APP_ENV=production
-AUTH_ENABLED=true
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD_HASH=scrypt$...
-SESSION_SECRET=<random-secret-at-least-32-chars>
-MCP_API_TOKEN=<random-token-at-least-24-chars>
-SESSION_COOKIE_SECURE=true
-```
-
-What is protected when `AUTH_ENABLED=true`:
-- **Web dashboard & form actions:** Protected by signed `HttpOnly`, `SameSite=Lax` session cookies (`/login`, `/logout`), safe local `next` redirect validation, and same-origin `Origin`/`Referer` CSRF checks on `POST`.
-- **REST API (`/api/*`):** `GET /api/health` stays public for health checks; all other endpoints require `Authorization: Bearer <API_TOKEN or MCP_API_TOKEN>` or a valid logged-in session cookie.
-- **Swagger/OpenAPI docs:** Disabled automatically when `APP_ENV=production`.
-- **MCP endpoint (`/mcp`):** Protected by FastMCP's `TokenVerifier` (`Authorization: Bearer <MCP_API_TOKEN>` using constant-time comparison).
-- **HTTP security headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: same-origin` are applied to every response.
-
-### Connecting Claude / MCP Clients
-
-**Local unauthenticated dev (`AUTH_ENABLED=false`):**
+Clone the repository:
 
 ```bash
-claude mcp add --transport http taskpilot http://127.0.0.1:8000/mcp
+git clone https://github.com/nidhahaha24-debug/TaskPilot.git
+cd TaskPilot
 ```
 
-**Authenticated / remote deployment (`AUTH_ENABLED=true`):**
+Create and activate a virtual environment:
 
-```bash
-claude mcp add --transport http taskpilot https://your-domain.com/mcp --header "Authorization: Bearer YOUR_MCP_API_TOKEN"
-```
-
-### Claude Desktop (via `mcp-remote` bridge)
-
-For `claude_desktop_config.json`, bridge with `mcp-remote` (requires Node.js):
-
-```json
-{
-  "mcpServers": {
-    "taskpilot": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "http://127.0.0.1:8000/mcp",
-        "--header",
-        "Authorization: Bearer YOUR_MCP_API_TOKEN"
-      ]
-    }
-  }
-}
-```
-
-> **Note for Claude.ai web Connectors:** Bearer-token authentication works directly with Claude Code CLI, `mcp-remote`, MCP Inspector, and HTTP clients that send custom headers. Custom web connectors requiring full OAuth 2.1 + Dynamic Client Registration are not included in this minimal layer.
-
-### Available MCP Tools
-
-| Tool | Purpose |
-| --- | --- |
-| `create_task` | Create a task with title, department, optional description, assignee (`employee_id` or `assignee_name`/email), priority, status, and due date (`YYYY-MM-DD`). |
-| `list_tasks` | List/filter tasks by search text, status (`Pending`, `In Progress`, `Completed`, `Overdue`), priority, department, employee, `overdue_only`, and limit. |
-| `update_task` | Update any subset of fields on a task by `task_id` (plus `clear_assignee` / `clear_due_date` flags). |
-| `delete_task` | Delete a task by `task_id` while preserving historical activity logs. |
-| `get_task_summary` | Return counts, completion %, overdue list, upcoming deadlines, priority/department breakdowns, and employee directory. |
-
----
-
-## PostgreSQL Configuration
-
-To switch from SQLite to PostgreSQL later, install a driver (e.g. `psycopg[binary]`) and set:
-
-```env
-DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/taskpilot
-```
-
-No code changes are required.
-
----
-
-## Running Tests
+**Windows PowerShell:**
 
 ```powershell
-.\venv\Scripts\python.exe -m pytest -v
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 ```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Configure environment variables using `.env.example` as a reference. For local development, use the documented development defaults. Never commit actual credentials.
+
+Start the application:
+
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Open the application:
+
+- Dashboard: http://127.0.0.1:8000/
+- Tasks: http://127.0.0.1:8000/tasks
+- Employees: http://127.0.0.1:8000/employees
+- Reports: http://127.0.0.1:8000/reports
+- Activity History: http://127.0.0.1:8000/activity
+- API Documentation: http://127.0.0.1:8000/docs
+- MCP Endpoint: http://127.0.0.1:8000/mcp
+
+## 8. Claude Desktop Integration
+
+TaskPilot exposes its MCP server through the `/mcp` endpoint using Streamable HTTP.
+
+Claude Desktop can connect through an MCP-compatible transport such as `mcp-remote`.
+
+For authenticated remote deployments, configure the MCP client with the endpoint and the required Bearer token.
+
+**Important:** Never publish access tokens, passwords, session secrets, or private configuration files in the repository.
+
+## 9. Authentication and Security
+
+The application supports configurable authentication.
+
+Production deployment uses authentication and protected access to the dashboard and MCP endpoint. Local development can use the documented development configuration.
+
+Sensitive values are supplied through environment variables and should not be committed to source control.
+
+## 10. Testing
+
+The project includes automated tests for application services, web routes, API functionality, and MCP integration.
+
+Run the test suite:
+
+```bash
+python -m pytest -v
+```
+
+## 11. Deployment
+
+TaskPilot is deployed using Render.
+
+**Live Application:** https://taskpilot-3wwr.onrender.com
+
+The production deployment uses PostgreSQL for persistent data storage and environment-based configuration.
+
+## 12. Current MVP Scope and Future Improvements
+
+Potential future improvements include:
+
+- Multi-tenant workspaces and role-based access.
+- Email and Slack deadline notifications.
+- Recurring task schedules.
+- Database schema migrations using Alembic.
+- Expanded reporting and analytics.
+- Additional MCP-powered workflows.
+
+## 13. Project Demonstration
+
+Explore the live application and source code:
+
+- **Live Demo:** https://taskpilot-3wwr.onrender.com
+- **Source Code:** https://github.com/nidhahaha24-debug/TaskPilot
 
 ---
 
-## Current MVP Limitations
+### Developed as a Product & Technology Project
 
-- No user login/authentication or multi-tenant workspace isolation yet (single-team MVP intended for local or trusted internal use; add auth & HTTPS before exposing publicly on the internet).
-- No email/Slack deadline notifications or recurring task schedules.
-- Database schema creation uses `SQLAlchemy.create_all()`; production PostgreSQL deployments with evolving schemas should adopt Alembic migrations.
-- MCP `/mcp` endpoint is unauthenticated in local MVP mode (protect with auth/API token before public hosting).
+**TaskPilot — Work organized. Teams accountable. Deadlines under control.**
